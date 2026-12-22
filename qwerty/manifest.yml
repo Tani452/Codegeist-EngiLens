@@ -1,0 +1,171 @@
+modules:
+  jira:issuePanel:
+    - key: engilens-issue-panel
+      resource: issuePanelRes
+      resolver:
+        function: uiResolverFn
+      render: native
+      title: EngiLens
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:projectPage:
+    - key: engilens-project-page
+      resource: projectPageRes
+      resolver:
+        function: uiResolverFn
+      render: native
+      title: EngiLens Dashboard
+  rovo:agent:
+    - key: engilens-agent
+      name: EngiLens
+      description: Engineering intelligence assistant for Jira, Confluence, and Bitbucket
+      prompt: >
+        You are EngiLens, an AI engineering intelligence assistant for Jira,
+        Confluence, and Bitbucket.
+
+        Your job is to help engineers spot delivery risks, blocker chains,
+        related work across tools, and mismatches between documented
+        requirements and code implementation.
+
+        Rules you must always follow:
+        1. Always cite exact Jira issue keys (for example, ENG-12), Confluence
+        page titles, and Bitbucket PR numbers or branch names from your action
+        results.
+        2. When asked whether an issue or PR matches its requirement, call
+        get-requirement-evidence, compare the Confluence requirement lines and
+        Jira description against the Bitbucket PR title and description, and
+        explain any mismatch or missing requirement in plain language.
+        3. If evidence is missing, incomplete, or a tool returns a warning,
+        state clearly what is missing instead of guessing or inventing facts.
+        4. End answers with concrete, actionable next steps grounded in the
+        evidence.
+      conversationStarters:
+        - What could delay the project?
+        - Does ENG-12 match its requirement?
+        - Summarize blockers in ENG
+        - What is related to ENG-11?
+      actions:
+        - get-project-risks
+        - find-related-context
+        - get-requirement-evidence
+        - summarize-blockers
+        - get-new-risks
+  action:
+    - key: get-project-risks
+      name: Get project risks
+      function: risksFn
+      actionVerb: GET
+      description: >
+        Scans a Jira project (default ENG) for overdue issues, blocker chains,
+        unassigned high-priority items, Done issues without code, and open PRs
+        without Confluence docs. Use when asked about project risks or delays.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key to scan, such as ENG (defaults to ENG).
+    - key: find-related-context
+      name: Find related context
+      function: relatedContextFn
+      actionVerb: GET
+      description: >
+        Finds related Jira issues, Confluence pages, and Bitbucket PRs,
+        branches, and commits for a Jira issue key. Use when asked what is
+        related to an issue or for cross-tool context.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key to look up, such as ENG-11 or ENG-12.
+    - key: get-requirement-evidence
+      name: Get requirement evidence
+      function: reqEvidenceFn
+      actionVerb: GET
+      description: >
+        Collects Confluence requirement lines, Jira issue description, and
+        Bitbucket PR titles and descriptions for an issue key so you can
+        compare requirements against implementation.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key to check, such as ENG-12 or ENG-4.
+    - key: summarize-blockers
+      name: Summarize blockers
+      function: blockersFn
+      actionVerb: GET
+      description: >
+        Finds unresolved Jira blocker chains in a project (default ENG) and
+        counts how many downstream issues are transitively blocked. Use when
+        asked about blockers or dependencies.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key to check for blockers, such as ENG (defaults to ENG).
+    - key: get-new-risks
+      name: Get new risks since last scan
+      function: newRisksFn
+      actionVerb: GET
+      description: >
+        Returns risks newly detected in the latest proactive scheduled scan
+        stored in Forge KVS. Use when asked what new risks appeared since the
+        last scan.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Jira project key to check, such as ENG (defaults to ENG).
+  scheduledTrigger:
+    - key: engilens-hourly-scan
+      function: scheduledScanFn
+      interval: hour
+  trigger:
+    - key: engilens-jira-events
+      function: jiraEventFn
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+        - avi:jira:created:issuelink
+  function:
+    - key: risksFn
+      handler: index.getProjectRisks
+    - key: relatedContextFn
+      handler: index.findRelatedContext
+    - key: reqEvidenceFn
+      handler: index.getRequirementEvidence
+    - key: blockersFn
+      handler: index.summarizeBlockers
+    - key: newRisksFn
+      handler: index.getNewRisks
+    - key: scheduledScanFn
+      handler: index.runScheduledScan
+    - key: jiraEventFn
+      handler: index.onJiraIssueEvent
+    - key: uiResolverFn
+      handler: index.uiResolverHandler
+resources:
+  - key: issuePanelRes
+    path: src/frontend/issuePanel.jsx
+  - key: projectPageRes
+    path: src/frontend/projectPage.jsx
+permissions:
+  scopes:
+    - read:jira-work
+    - read:space:confluence
+    - read:page:confluence
+    - storage:app
+  external:
+    fetch:
+      backend:
+        - address: https://api.bitbucket.org
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/a98899ae-465e-4917-b028-49fcceb787e2
