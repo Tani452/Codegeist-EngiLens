@@ -7,4 +7,4 @@ EngiLens is a hackathon project for Atlassian Codegeist 2026.
 - It does not sell or share data with third parties. Bitbucket data is requested directly from the Bitbucket Cloud REST API (`api.bitbucket.org`) using an encrypted token configured by the installer (`BITBUCKET_TOKEN`).
 - Uninstalling the app removes the data held by Forge for that installation.
 
-Contact: [Your Email or GitHub Profile URL]
+Contact: tanishq230707@gmail.com
